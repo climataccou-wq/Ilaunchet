@@ -13,11 +13,27 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: npm install
-      - run: npm run dist -- --publish never
+      - name: Build
+        shell: bash
+        run: |
+          root=$(pwd)
+          find_pkg() { find "$1" -name package.json -not -path '*/node_modules/*' | awk '{ print length, $0 }' | sort -n | head -n 1 | cut -d' ' -f2-; }
+          zip=$(find . -maxdepth 3 -name '*fixed*.zip' | head -n 1)
+          if [ -z "$zip" ] && [ -z "$(find_pkg .)" ]; then zip=$(find . -maxdepth 3 -name '*.zip' | head -n 1); fi
+          if [ -n "$zip" ]; then
+            7z x "$zip" -ounpacked -y
+            pkg=$(find_pkg unpacked)
+          else
+            pkg=$(find_pkg .)
+          fi
+          if [ -z "$pkg" ]; then echo "::error::Нет package.json: загрузи forest-launcher-fixed.zip в репозиторий"; exit 1; fi
+          cd "$(dirname "$pkg")"
+          npm install
+          npm run dist -- --publish never
+          mkdir -p "$root/out"
+          cp dist/*.exe "$root/out/"
       - uses: actions/upload-artifact@v7
         with:
           name: ForestLauncher-Setup
-          path: dist/*.exe
+          path: out/*.exe
           if-no-files-found: error
-          
